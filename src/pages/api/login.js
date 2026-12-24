@@ -3,9 +3,16 @@ import bcrypt from 'bcryptjs'
 import { initDB } from "@/lib/apiUtils/mongodb"
 import { getUser } from '@/lib/utils'
 import { serverError } from '@/lib/apiUtils/misc'
-import { withSessionRoute } from '@/lib/apiUtils/session'
+import { isBlockedStatus, requirePost, withSessionRoute } from '@/lib/apiUtils/session'
+import { hit, rateLimit } from '@/lib/apiUtils/rateLimit'
+import { isStr } from '@/lib/apiUtils/validate'
 
 async function loginRoute(req, res) {
+  if (!requirePost(req, res)) return
+  if (!rateLimit(req, res, 'login', 30, 15 * 60 * 1000)) return
+  if (!isStr(req.body?.identifier) || typeof req.body?.password !== 'string' && req.session.user?.role !== 'Admin') {
+    return res.status(400).send({ success: false, message: 'Please enter your email/username and password.' })
+  }
   const db = await initDB()
   const existingSession = await getUser(req)
   
@@ -19,6 +26,13 @@ async function loginRoute(req, res) {
       ]
      })
     
+    if (!user) {
+      return res.send({
+        success: false,
+        message: 'The email/username or password you entered is incorrect. Please try again.'
+      })
+    }
+
     if (!existingSession || existingSession?.role !== 'Admin') {
       if (user && !user.password) {
         res.send({
@@ -28,17 +42,13 @@ async function loginRoute(req, res) {
         return
       }
 
-      // Explicitly check if user exists first
-      if (!user) {
-         res.send({
-          success: false,
-          message: 'The email/username or password you entered is incorrect. Please try again.'
-        })
-        return; // Stop execution if user not found
+      // Per-account cap, so guessing from many IPs is slow too
+      if (!hit(`login-account:${user._id}`, 50, 15 * 60 * 1000)) {
+        return res.status(429).send({ success: false, message: 'Too many attempts. Give it a few minutes and try again.' })
       }
 
       // If user exists, then check password
-      if (!bcrypt.compareSync(formPassword, user.password)) {
+      if (!await bcrypt.compare(formPassword, user.password)) {
         res.send({
           success: false,
           message: 'The email/username or password you entered is incorrect. Please try again.'
@@ -46,7 +56,7 @@ async function loginRoute(req, res) {
         return
       }
   
-      if (user.status === 'deactivated') {
+      if (isBlockedStatus(user.status)) {
         res.send({
           success: false,
           message: 'Your account has been deactivated.'
@@ -59,6 +69,7 @@ async function loginRoute(req, res) {
     
     req.session.user = {
       ...userData,
+      loggedInAt: Date.now(),
       token: jwt.sign({ _id: userData._id, role: userData.role }, process.env.SECRET),
     }
     

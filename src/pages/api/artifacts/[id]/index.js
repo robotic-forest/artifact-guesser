@@ -1,10 +1,12 @@
 import { initDB } from "@/lib/apiUtils/mongodb"
-import { ObjectId } from "mongodb"
+import { toId } from "@/lib/apiUtils/validate"
 
 const artifact = async (req, res) => {
-  const db = await initDB()
   if (req.query.id === 'undefined') return res.send()
-  const artifact = await db.collection('artifacts').findOne({ _id: new ObjectId(req.query.id) })
+  const _id = toId(req.query.id)
+  if (!_id) return res.status(404).send({ error: 'Not found' })
+  const db = await initDB()
+  const artifact = await db.collection('artifacts').findOne({ _id })
   res.send(artifact)
 }
 

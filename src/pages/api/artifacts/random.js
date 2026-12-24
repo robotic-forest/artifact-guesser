@@ -1,7 +1,10 @@
+import { rateLimit } from "@/lib/apiUtils/rateLimit"
 import { getRandomArtifact } from "@/lib/apiUtils/artifacts"
 
 const randomArtifact = async (req, res) => {
-  const artifact = await getRandomArtifact(req.query.mode)
+  if (!rateLimit(req, res, 'random', 120, 60 * 1000)) return
+  const artifact = await getRandomArtifact(String(req.query.mode || 'Balanced'))
+  if (!artifact) return res.status(404).send({ error: 'No artifact found' })
   res.send(artifact)
 }
 

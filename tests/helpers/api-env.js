@@ -10,8 +10,11 @@ import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// Signup and login are rate limited per IP; each test user gets their own.
+const randomIp = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 255)).join('.')}`;
+
 export async function connectToTestEnv() {
-  const envPath = resolve(__dirname, '../.test-env.json');
+  const envPath = resolve(__dirname, `../.test-env.${process.env.TEST_PORT || 3099}.json`);
   const { baseUrl, mongoUri, dbName } = JSON.parse(readFileSync(envPath, 'utf-8'));
 
   const mongoClient = new MongoClient(mongoUri);
@@ -35,7 +38,7 @@ export async function createUser(baseUrl, userData = {}) {
 
   const res = await fetch(`${baseUrl}/api/signup`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': randomIp() },
     body: JSON.stringify(data),
     redirect: 'manual',
   });
@@ -48,7 +51,7 @@ export async function createUser(baseUrl, userData = {}) {
 export async function loginUser(baseUrl, identifier, password) {
   const res = await fetch(`${baseUrl}/api/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': randomIp() },
     body: JSON.stringify({ identifier, password }),
     redirect: 'manual',
   });

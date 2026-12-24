@@ -1,11 +1,13 @@
 import { sendEmail } from "@/lib/apiUtils/email"
 import { initDB } from "@/lib/apiUtils/mongodb"
-import { verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
+import { requirePost, verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
 
 async function accountEmail(req, res) {
   const user = verifyAuth(req, res)
   if (!user) return
   if (user.role !== 'Admin') return res.send({ success: false, message: 'You do not have permission to send emails.' })
+
+  if (!requirePost(req, res)) return
 
   const db = await initDB()
   const accounts = await db.collection('accounts').find().toArray()

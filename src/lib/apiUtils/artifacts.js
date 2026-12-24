@@ -102,6 +102,9 @@ const getArtifactRecursive = async (mode, db, attempt = 0) => {
     { $sample: { size: 1 } }
   ]).toArray())[0]
 
-  if (!artifact) return await getArtifactRecursive(mode, db, attempt + 1)
-  return artifact
+  if (artifact) return artifact
+  // Rare combinations can miss a few times. Never loop forever: after a while
+  // drop the mode's filters, and give up if there is still nothing.
+  if (attempt < 15) return getArtifactRecursive(mode, db, attempt + 1)
+  return db.collection('artifacts').findOne({ problematic: { $ne: true }, ...(minScore > 0 && { quality_score: { $gte: minScore } }) })
 }

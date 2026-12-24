@@ -1,4 +1,5 @@
 import { ImageResponse } from '@vercel/og'
+import { loadOgPhoto, OG_ICON } from '@/lib/ogAssets'
 
 export const config = { runtime: 'edge' }
 
@@ -9,10 +10,9 @@ export const config = { runtime: 'edge' }
  * passes a freshly-sampled tease URL so every Discord/Twitter unfurl shows a
  * different artifact on the right panel.
  */
-export default function handler(req) {
+export default async function handler(req) {
   const url = new URL(req.url)
-  const origin = url.origin
-  const tease = url.searchParams.get('tease') || ''
+  const tease = await loadOgPhoto(url.searchParams.get('tease'))
 
   return new ImageResponse(
     (
@@ -62,7 +62,7 @@ export default function handler(req) {
               marginBottom: 28,
             }}
           >
-            <img src={`${origin}/icon-sm.png`} style={{ width: 44, height: 44, marginRight: 24 }} />
+            <img src={OG_ICON} style={{ width: 44, height: 44, marginRight: 24 }} />
             ARTIFACT GUESSER
           </div>
 

@@ -1,4 +1,5 @@
 import { ImageResponse } from '@vercel/og'
+import { loadOgPhoto, OG_ICON } from '@/lib/ogAssets'
 
 export const config = { runtime: 'edge' }
 
@@ -17,15 +18,14 @@ const formatYear = (raw) => {
   return `${y} CE`
 }
 
-export default function handler(req) {
+export default async function handler(req) {
   const url = new URL(req.url)
-  const origin = url.origin
   const { searchParams } = url
   const name = (searchParams.get('name') || 'Unknown Artifact').slice(0, 80)
   const country = searchParams.get('country') || ''
   const yearLabel = formatYear(searchParams.get('year'))
   const source = searchParams.get('source') || ''
-  const img = searchParams.get('img') || ''
+  const img = await loadOgPhoto(searchParams.get('img'))
 
   return new ImageResponse(
     (
@@ -77,7 +77,7 @@ export default function handler(req) {
               color: 'rgba(255,255,255,0.9)',
             }}
           >
-            <img src={`${origin}/icon-sm.png`} style={{ width: 36, height: 36, marginRight: 20 }} />
+            <img src={OG_ICON} style={{ width: 36, height: 36, marginRight: 20 }} />
             ARTIFACT GUESSER
           </div>
 

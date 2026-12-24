@@ -1,3 +1,4 @@
+import { safeHtml } from '@/lib/safeHtml'
 import { formatDate } from "@/lib/artifactUtils"
 import { centroids } from "@/lib/getProximity"
 import { MapInteractionCSS } from 'react-map-interaction'
@@ -232,9 +233,9 @@ export const Artifact = ({ artifact: a, roundSummary }) => {
                     background: 'var(--backgroundColorSlightlyLight)',
                   }}>
                     <div dangerouslySetInnerHTML={{
-                      __html: (expandDescription || a.description.split('<br><br>').length <= 3)
+                      __html: safeHtml((expandDescription || a.description.split('<br><br>').length <= 3)
                         ? a.description
-                        : a.description.split('<br><br>').slice(0, 3).join('<br><br>')
+                        : a.description.split('<br><br>').slice(0, 3).join('<br><br>'))
                     }} />
                     {a.description.split('<br><br>').length > 3 && (
                       <div className='mt-3 flex justify-end'>
@@ -288,7 +289,7 @@ export const Artifact = ({ artifact: a, roundSummary }) => {
                             }
                           }}
                         >
-                          <div key={i} dangerouslySetInnerHTML={{ __html: ref }} />
+                          <div key={i} dangerouslySetInnerHTML={{ __html: safeHtml(ref) }} />
                         </Link>
                       )
                     })}
@@ -301,7 +302,7 @@ export const Artifact = ({ artifact: a, roundSummary }) => {
                             <div className='p-2 px-3 mb-1 rounded' css={{
                               background: 'var(--backgroundColorBarelyLight)',
                             }}>
-                              <div key={i} dangerouslySetInnerHTML={{ __html: ref }} />
+                              <div key={i} dangerouslySetInnerHTML={{ __html: safeHtml(ref) }} />
                             </div>
                           ))}
                         </div>

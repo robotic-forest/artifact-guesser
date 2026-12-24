@@ -15,26 +15,19 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_DIR = path.resolve(__dirname, '../..');
-const TEST_PORT = 3099;
+const TEST_PORT = Number(process.env.TEST_PORT) || 3099;
 const TEST_DB = 'ag_test';
 
 let mongod, mongoClient, nextProcess;
 
 export async function setup() {
-  // Kill any leftover processes and remove Next.js dev lock file
-  try {
-    const { execSync } = await import('child_process');
-    const pids = execSync(`lsof -t -i:${TEST_PORT} 2>/dev/null`, { encoding: 'utf-8' }).trim();
-    if (pids) {
-      for (const pid of pids.split('\n')) {
-        try { process.kill(Number(pid), 9); } catch {}
-      }
-      await new Promise(r => setTimeout(r, 1000));
-    }
-  } catch {}
+  // A server left over from an earlier run would answer with the wrong database
+  if (await fetch(`http://localhost:${TEST_PORT}/robots.txt`).then(() => true, () => false)) {
+    throw new Error(`Port ${TEST_PORT} is already in use. Stop that server or set TEST_PORT.`);
+  }
   try {
     const fs = await import('fs');
-    fs.rmSync(path.resolve(APP_DIR, '.next/dev/lock'), { force: true });
+    fs.rmSync(path.resolve(APP_DIR, `.next-test-${TEST_PORT}/dev/lock`), { force: true });
   } catch {}
 
   mongod = await MongoMemoryServer.create();
@@ -51,14 +44,23 @@ export async function setup() {
     SECRET: 'test-jwt-secret-for-testing-only',
     DOMAIN: `http://localhost:${TEST_PORT}`,
     STRIPE_LIVE_SECRET_KEY: 'sk_test_fake',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test',
     MAILJET_USER: 'fake',
     MAILJET_PASSWORD: 'fake',
     NODE_ENV: 'development',
+    NEXT_DIST_DIR: `.next-test-${TEST_PORT}`,
+    TEST_PORT: String(TEST_PORT),
   };
 
-  nextProcess = spawn('npx', ['next', 'dev', '-p', String(TEST_PORT)], {
+  // TEST_BUILD=<dir> tests an existing production build (NEXT_DIST_DIR=<dir>
+  // next build). It needs no warmup and can be shared by parallel shards.
+  const build = process.env.TEST_BUILD;
+  if (build) Object.assign(env, { NODE_ENV: 'production', NEXT_DIST_DIR: build });
+
+  nextProcess = spawn('npx', ['next', build ? 'start' : 'dev', '-p', String(TEST_PORT)], {
     cwd: APP_DIR,
     env,
+    detached: true, // own process group, so teardown can stop npx and next together
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
@@ -91,12 +93,13 @@ export async function setup() {
     ['/api/analytics/event', 'POST'],
   ];
 
-  for (const [route, method] of warmupRoutes) {
+  for (const [route, method] of build ? [] : warmupRoutes) {
     try {
       await fetch(`${baseUrl}${route}`, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: method === 'POST' ? '{}' : undefined,
+        signal: AbortSignal.timeout(20000),
       });
     } catch {}
   }
@@ -106,7 +109,7 @@ export async function setup() {
   // Write connection info for test workers
   const fs = await import('fs');
   fs.writeFileSync(
-    path.resolve(__dirname, '../.test-env.json'),
+    path.resolve(__dirname, `../.test-env.${TEST_PORT}.json`),
     JSON.stringify({ baseUrl, mongoUri, dbName: TEST_DB })
   );
 }
@@ -114,10 +117,7 @@ export async function setup() {
 export async function teardown() {
   // Kill the Next.js process tree (not just the parent)
   if (nextProcess?.pid) {
-    try {
-      const { execSync } = await import('child_process');
-      execSync(`kill -9 $(lsof -t -i:${TEST_PORT}) 2>/dev/null || true`, { stdio: 'ignore' });
-    } catch {}
+    try { process.kill(-nextProcess.pid, 'SIGKILL'); } catch {}
   }
   if (mongoClient) {
     try { await mongoClient.close(); } catch {}

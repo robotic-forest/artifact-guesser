@@ -1,45 +1,41 @@
 import { initDB } from "@/lib/apiUtils/mongodb"
-import { verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
-import moment from "moment";
-import { ObjectId } from "mongodb"
+import { requirePost, verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
+import { cleanRounds, cleanTimer, totalScore } from "@/lib/apiUtils/gameInput"
+import { isStr, toId } from "@/lib/apiUtils/validate"
 
 async function editGame(req, res) {
+  if (!requirePost(req, res)) return
   const user = verifyAuth(req, res); if (!user) return
+
+  const body = req.body || {}
+  const _id = toId(body._id)
+  if (!_id) return res.status(400).send({ success: false, error: 'Invalid game' })
+
   const db = await initDB()
+  const game = await db.collection('games').findOne({ _id })
+  if (!game || game.gameType === 'multiplayer' || game.userId !== String(user._id)) {
+    return res.send({ success: false, error: 'You do not have permission to update this game' })
+  }
 
-  const { _id, ...data } = req.body
-  if (!_id) throw new Error('You must provide an _id, you scoundrel!')
+  const roundData = cleanRounds(body.roundData, game.rounds || 5)
+  if (!roundData) return res.status(400).send({ success: false, error: 'Invalid rounds' })
 
-  const game = await db.collection('games').findOne({ _id: new ObjectId(_id) })
-  if (game.userId !== user._id.toString()) return res.send({ success: false, error: 'You do not have permission to update this game' })
-
-  // remove artifact so as not to save it within a game object
-  const processedRounds = data.roundData.map(round => {
-    const { artifact, ...rest } = round
-    return rest
-  })
-
-  if (typeof data.startedAt === 'string') data.startedAt = moment(data.startedAt).toDate()
-
-  // Prepare updates for the user's account document
+  // Settings chosen for the next game live on the account
   const accountUpdates = {}
-  if (data.newMode !== undefined) {
-    accountUpdates.currentMode = data.newMode;
-    delete data.newMode
-  }
-  if (data.selectedTimer !== undefined) {
-    accountUpdates.currentTimer = data.selectedTimer;
-    delete data.selectedTimer
+  if (isStr(body.newMode, 60)) accountUpdates.currentMode = body.newMode
+  if (body.selectedTimer !== undefined) accountUpdates.currentTimer = cleanTimer(body.selectedTimer)
+  if (Object.keys(accountUpdates).length) {
+    await db.collection('accounts').updateOne({ _id: toId(String(user._id)) }, { $set: accountUpdates })
   }
 
-  // Apply updates to the account if there are any
-  if (Object.keys(accountUpdates).length > 0) {
-    await db.collection('accounts').updateOne({ _id: new ObjectId(user._id) }, { $set: accountUpdates });
-  }
-
-  // Update the game document (marks old game as non-ongoing, saves final state/settings)
-  await db.collection('games').updateOne({ _id: new ObjectId(_id) }, { $set: { ...data, roundData: processedRounds } });
-  res.send({ success: true });
+  await db.collection('games').updateOne({ _id }, { $set: {
+    roundData,
+    round: roundData.length,
+    score: totalScore(roundData),
+    ...(typeof body.ongoing === 'boolean' && { ongoing: body.ongoing }),
+    ...(typeof body.isViewingSummary === 'boolean' && { isViewingSummary: body.isViewingSummary }),
+  } })
+  res.send({ success: true })
 }
 
 export default withSessionRoute(editGame)

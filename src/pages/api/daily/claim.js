@@ -1,5 +1,6 @@
 import { initDB } from "@/lib/apiUtils/mongodb"
 import { verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
+import { isDateKey, isStr } from "@/lib/apiUtils/validate"
 import { postSystemChat } from "@/lib/apiUtils/systemChat"
 
 const DAILY_BROADCAST_FLOOR = 300
@@ -25,7 +26,7 @@ const claim = async (req, res) => {
   const db = await initDB()
   const { dateKey, anonymousId } = req.body || {}
 
-  if (!dateKey || !anonymousId) {
+  if (!isDateKey(dateKey) || !isStr(anonymousId, 100)) {
     return res.status(400).json({ error: 'Missing dateKey or anonymousId' })
   }
 
@@ -45,7 +46,7 @@ const claim = async (req, res) => {
   }
 
   await db.collection('dailyGames').updateOne(
-    { _id: anonDoc._id },
+    { _id: anonDoc._id, anonymousId },
     { $set: { userId: user._id }, $unset: { anonymousId: '' } },
   )
 

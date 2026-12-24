@@ -1,3 +1,4 @@
+import { safeHtml } from '@/lib/safeHtml'
 import { formatLocation, formatTime } from "@/lib/artifactUtils"
 import { DetailsDoubleItemAlt } from "@/components/info/Details"
 import { FavoritesToggle } from "./FavoritesToggle"
@@ -22,7 +23,7 @@ export const ArtifactOverview = ({ artifact, style }) => {
           />
           <div>
             <div className='mb-0.5 flex justify-between items-start mr-2 text-[1.3em]'>
-              <b><span dangerouslySetInnerHTML={{ __html: artifact?.name }} /></b>
+              <b><span dangerouslySetInnerHTML={{ __html: safeHtml(artifact?.name) }} /></b>
             </div>
             <div className='text-sm'>
               {artifact?.culture && (

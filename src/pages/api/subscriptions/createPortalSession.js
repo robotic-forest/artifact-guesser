@@ -1,11 +1,11 @@
-import s from 'stripe'
+import Stripe from 'stripe'
 import { verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
 import { ObjectId } from 'mongodb';
 import { initDB } from '@/lib/apiUtils/mongodb';
-const stripe = s(process.env.STRIPE_LIVE_SECRET_KEY) // STRIPE_TEST_SECRET_KEY
+const stripe = new Stripe(process.env.STRIPE_LIVE_SECRET_KEY) // STRIPE_TEST_SECRET_KEY
 
 const createPortalSession = async (req, res) => {
-  const u = verifyAuth(req); if (!u) return
+  const u = verifyAuth(req, res); if (!u) return
   const db = await initDB()
 
   const user = await db.collection('accounts').findOne({ _id: new ObjectId(u._id) })

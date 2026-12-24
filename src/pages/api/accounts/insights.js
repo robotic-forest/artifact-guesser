@@ -8,7 +8,7 @@ import { verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
  * admin dashboard.
  */
 const insights = async (req, res) => {
-  const v = verifyAuth(req, res); if (!v) return
+  const v = verifyAuth(req, res, ['Admin']); if (!v) return
   const db = await initDB()
 
   const now = new Date()

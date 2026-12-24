@@ -1,13 +1,38 @@
 import { sendEmail } from '@/lib/apiUtils/email'
 import { initDB } from '@/lib/apiUtils/mongodb'
-import s from 'stripe'
-const stripe = s(process.env.STRIPE_LIVE_SECRET_KEY) // STRIPE_TEST_SECRET_KEY
+import Stripe from 'stripe'
+const stripe = new Stripe(process.env.STRIPE_LIVE_SECRET_KEY) // STRIPE_TEST_SECRET_KEY
+
+// Stripe signs the exact bytes it sends, so the body must arrive unparsed.
+export const config = { api: { bodyParser: false } }
+
+const readBody = async req => {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > 1024 * 1024) throw new Error('Body too large')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
 
 const webhook = async (req, res) => {
-  const db = await initDB()
+  if (!process.env.STRIPE_WEBHOOK_SECRET) {
+    console.error('[stripe webhook] STRIPE_WEBHOOK_SECRET is not set, refusing event')
+    return res.status(503).end()
+  }
 
-  const data = req.body.data
-  const eventType = req.body.type
+  let event
+  try {
+    event = stripe.webhooks.constructEvent(await readBody(req), req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET)
+  } catch {
+    return res.status(400).end('Invalid signature')
+  }
+
+  const db = await initDB()
+  const data = event.data
+  const eventType = event.type
 
   const customerId = data.object.customer
   const customerEmail = data.object.customer_email

@@ -1,4 +1,5 @@
-import { cleanMDB, processCriteria } from "@/lib/apiUtils/misc";
+import { cleanMDB } from "@/lib/apiUtils/misc";
+import { parseSafeQuery, withSafeQuery } from "@/lib/apiUtils/safeQuery";
 import { initDB } from "@/lib/apiUtils/mongodb";
 import { verifyAuth, withSessionRoute } from "@/lib/apiUtils/session";
 import { ObjectId } from "mongodb";
@@ -58,14 +59,11 @@ const games = async (req, res) => {
   const user = verifyAuth(req, res); if (!user) return;
   const db = await initDB();
 
-  const criteria = req.query.filter && processCriteria(JSON.parse(req.query.filter));
-  const page = parseFloat(req.query.page) || 1;
-  const perPage = parseFloat(req.query.per_page) || 0;
-  const sort = req.query.sort && JSON.parse(req.query.sort);
+  const { criteria, page, perPage, sort } = parseSafeQuery(req.query);
 
   const dbGames = await db
     .collection("games")
-    .find(criteria || {}) // Ensure criteria is an object even if undefined
+    .find(criteria)
     .collation({ locale: "en" }) // sort case insensitive
     .sort(sort || { startedAt: -1 }) // Default sort if none provided
     .skip((page - 1) * perPage) // pagination
@@ -138,8 +136,8 @@ const games = async (req, res) => {
 
   res.send({
     data: cleanMDB(processedGames),
-    total: await db.collection("games").countDocuments(criteria || {}),
+    total: await db.collection("games").countDocuments(criteria),
   });
 };
 
-export default withSessionRoute(games);
+export default withSessionRoute(withSafeQuery(games));

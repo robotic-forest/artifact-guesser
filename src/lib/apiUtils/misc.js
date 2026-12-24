@@ -66,14 +66,14 @@ export const processCriteria = obj => {
       }
     } else if (key === '_id') {
       if (typeof obj[key] === 'string') {
-        newObj[key] = ObjectId(obj[key])
+        newObj[key] = new ObjectId(obj[key])
       } else if (obj[key].$in) { // check if it is an array of $in
         newObj[key] = {
-          $in: obj[key].$in.map(id => ObjectId(id))
+          $in: obj[key].$in.map(id => new ObjectId(id))
         }
       } else { // assume it is an array of $nin
         newObj[key] = {
-          $nin: obj[key].$nin?.map(id => ObjectId(id)) || []
+          $nin: obj[key].$nin?.map(id => new ObjectId(id)) || []
         }
       }
     } else if (typeof obj[key] === 'string') {

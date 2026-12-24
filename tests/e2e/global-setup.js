@@ -16,7 +16,7 @@ export default async () => {
   await setup();
 
   // Read connection info written by global-api-setup.js
-  const envFile = path.resolve(__dirname, '../.test-env.json');
+  const envFile = path.resolve(__dirname, `../.test-env.${process.env.TEST_PORT || 3099}.json`);
   const { mongoUri, dbName } = JSON.parse(fs.readFileSync(envFile, 'utf-8'));
 
   const client = new MongoClient(mongoUri);

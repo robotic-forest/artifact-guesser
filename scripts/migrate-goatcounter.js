@@ -19,7 +19,7 @@ try {
   });
 } catch {}
 
-const GC_TOKEN = '23tsomunmqdat18fd3116omwxtrdlb1e894rn9holxx2qzgc8t';
+const GC_TOKEN = process.env.GOATCOUNTER_TOKEN;
 const GC_BASE = 'https://artifactguesser.goatcounter.com/api/v0';
 const MONGODB_URI = process.env.MONGODB_URI;
 const MONGODB_DATABASE = process.env.MONGODB_DATABASE || 'production';

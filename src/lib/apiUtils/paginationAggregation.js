@@ -1,58 +1,30 @@
-import { cleanMDB, processCriteria } from "./misc"
+import { cleanMDB } from "./misc"
+import { parseSafeQuery } from "./safeQuery"
 
-export const parseQuery = q => {
-  const criteria = (q.filter && q.filter !== 'undefined')
-    ? processCriteria(JSON.parse(q.filter)) : {}
-  const count = q.count && q.count !== 'undefined' &&
-    processCriteria(JSON.parse(q.count))
-  const project = q.project && q.project !== 'undefined' &&
-   JSON.parse(q.project)
-
-  const page = parseFloat(q.page) || 1
-  const perPage = parseFloat(q.per_page) || 0
-  const sort = q.sort && JSON.parse(q.sort)
-
-  return { criteria, count, project, page, perPage, sort }
-}
-
-export const createMetadata = (page, perPage) => {
-  const dataPipeline = [{ $skip: (page - 1) * perPage }]
-  if (perPage) dataPipeline.push({ $limit: perPage })
-
-  return {
-    $facet: {
-      metadata: [{ $count: 'total' }],
-      data: dataPipeline
-    }
+export const createMetadata = (page, perPage) => ({
+  $facet: {
+    metadata: [{ $count: 'total' }],
+    data: [{ $skip: (page - 1) * perPage }, { $limit: perPage }]
   }
-}
+})
 
 export const paginationAggregation = async ({ db, collection, query, buildCriteria }) => {
-  const { criteria, page, perPage, sort, count, project } = query?.filter ? parseQuery(query) : query
+  const { criteria, page, perPage, sort, project } = parseSafeQuery(query)
   const match = buildCriteria ? buildCustomCriteria(criteria, buildCriteria) : criteria
 
-  if (count) {
-    const counts = await Promise.all(count.map(c => db.collection(collection).count(c)))
-    return res.send({ data: counts })
-  }
-
-  const aggregation = [
-    { $match: match },
-    ...(project ? [{ $project: project }] : []),
-    ...(sort ? [{ $sort: sort }] : []),
-    createMetadata(page, perPage)
-  ]
-
-  const data = await db
+  const [result] = await db
     .collection(collection)
-    .aggregate(aggregation)
+    .aggregate([
+      { $match: match },
+      ...(project ? [{ $project: project }] : []),
+      ...(sort ? [{ $sort: sort }] : []),
+      createMetadata(page, perPage)
+    ], { maxTimeMS: 20000, allowDiskUse: true })
     .toArray()
 
-  const dbData = data?.[0]
-
   return {
-    data: dbData?.data.map(r => cleanMDB(r)),
-    total: dbData?.metadata?.[0]?.total || 0
+    data: result?.data.map(r => cleanMDB(r)),
+    total: result?.metadata?.[0]?.total || 0
   }
 }
 

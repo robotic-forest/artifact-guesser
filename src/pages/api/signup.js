@@ -1,12 +1,21 @@
 import { createAccount } from "@/lib/apiUtils/createAccount"
 import { initDB } from "@/lib/apiUtils/mongodb"
-import { withSessionRoute } from "@/lib/apiUtils/session"
+import { requirePost, withSessionRoute } from "@/lib/apiUtils/session"
 import jwt from 'jsonwebtoken'
-import moment from "moment"
+import { cleanDate, cleanRounds, cleanTimer, totalScore } from "@/lib/apiUtils/gameInput"
+import { rateLimit } from "@/lib/apiUtils/rateLimit"
+import { isStr } from "@/lib/apiUtils/validate"
 
 const signupRoute = async (req, res) => {
+  if (!requirePost(req, res)) return
+  if (!rateLimit(req, res, 'signup', 15, 60 * 60 * 1000)) return
   const db = await initDB()
-  const { email, username, password, game, anonymousId } = req.body
+  const { email, username, password, game } = req.body || {}
+  const anonymousId = isStr(req.body?.anonymousId, 100) ? req.body.anonymousId : null
+
+  if (!isStr(email) || !isStr(username, 40) || !isStr(password)) {
+    return res.send({ success: false, message: 'Please fill in your email, username and password.' })
+  }
 
   const newUser = {
     email,
@@ -24,18 +33,19 @@ const signupRoute = async (req, res) => {
   if (error) return res.send({ success: false, message: error })
 
   // save game
-  if (game) {
-    const processedRounds = game.roundData.map(round => {
-      const { artifact, ...rest } = round
-      return rest
-    })
-
+  const roundData = game && cleanRounds(game.roundData, 5)
+  if (roundData) {
     const newGame = {
-      ...game,
-      roundData: processedRounds,
+      startedAt: cleanDate(game.startedAt),
       userId: _id.toString(),
+      selectedTimer: cleanTimer(game.selectedTimer),
       ongoing: true,
-      startedAt: moment(game.startedAt).toDate()
+      round: roundData.length,
+      rounds: 5,
+      score: totalScore(roundData),
+      mode: isStr(game.mode, 60) ? game.mode : 'Balanced',
+      roundData,
+      ...(typeof game.isViewingSummary === 'boolean' && { isViewingSummary: game.isViewingSummary }),
     }
 
     await db.collection('games').insertOne(newGame)
@@ -44,6 +54,7 @@ const signupRoute = async (req, res) => {
   req.session.user = {
     _id,
     ...newUser,
+    loggedInAt: Date.now(),
     token: jwt.sign({ _id, role: newUser.role }, process.env.SECRET),
   }
   

@@ -1,3 +1,4 @@
+import { safeHtml } from '@/lib/safeHtml'
 import { VscLinkExternal } from "react-icons/vsc"
 import { FaHeart } from "react-icons/fa"
 import { formatLocation, formatTime } from "@/lib/artifactUtils"
@@ -31,7 +32,7 @@ export const ArtifactInfo = ({ artifact, style }) => {
           />
           <div>
             <div className='mb-0.5 flex justify-between items-start mr-2'>
-              <b><span dangerouslySetInnerHTML={{ __html: artifact?.name }} /></b>
+              <b><span dangerouslySetInnerHTML={{ __html: safeHtml(artifact?.name) }} /></b>
             </div>
             <div className='text-sm'>
               {artifact?.culture && (

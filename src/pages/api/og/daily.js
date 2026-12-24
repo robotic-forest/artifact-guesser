@@ -1,4 +1,5 @@
 import { ImageResponse } from '@vercel/og'
+import { loadOgPhoto, OG_ICON } from '@/lib/ogAssets'
 
 export const config = {
   runtime: 'edge',
@@ -12,14 +13,13 @@ export const config = {
  *
  * All params are optional — defaults render a generic "Today's Run" card.
  */
-export default function handler(req) {
+export default async function handler(req) {
   const url = new URL(req.url)
-  const origin = url.origin
   const { searchParams } = url
   const score = searchParams.get('score')
   const dateKey = searchParams.get('dateKey') || ''
   const by = searchParams.get('by') || ''
-  const tease = searchParams.get('tease') || ''
+  const tease = await loadOgPhoto(searchParams.get('tease'))
   const mode = searchParams.get('mode') || '' // 'challenge' for challenge cards
 
   // Format the date nicely (e.g. "April 11, 2026")
@@ -100,7 +100,7 @@ export default function handler(req) {
             }}
           >
             <img
-              src={`${origin}/icon-sm.png`}
+              src={OG_ICON}
               style={{ width: 36, height: 36, marginRight: 24 }}
             />
             ARTIFACT GUESSER

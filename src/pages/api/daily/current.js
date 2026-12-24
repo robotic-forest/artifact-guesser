@@ -2,6 +2,8 @@ import { initDB } from "@/lib/apiUtils/mongodb"
 import { withSessionRoute } from "@/lib/apiUtils/session"
 import { ObjectId } from "mongodb"
 import axios from "axios"
+import { isStr } from "@/lib/apiUtils/validate"
+import { rateLimit } from "@/lib/apiUtils/rateLimit"
 import { stripUnrenderableImages } from "@/lib/apiUtils/artifactImages"
 
 // Domains known to block server-side HEAD requests (Cloudflare 403) but
@@ -150,13 +152,19 @@ const dailyCurrent = async (req, res) => {
       rounds: 3
     }
 
-    await db.collection('dailyChallenges').insertOne(daily)
+    // Two visitors can race to create today's run; everyone must get the winner's.
+    try {
+      await db.collection('dailyChallenges').insertOne(daily)
+    } catch (err) {
+      if (err?.code !== 11000) throw err
+      daily = await db.collection('dailyChallenges').findOne({ dateKey })
+    }
   }
 
   // Resolve the player key: logged-in users keyed by userId, anonymous
   // players keyed by their persistent anonymousId so replays through the
   // same browser pick up the same dailyGame doc (and locked summary).
-  const anonymousId = !user ? (req.query?.anonymousId || null) : null
+  const anonymousId = !user ? (isStr(req.query?.anonymousId, 100) ? req.query.anonymousId : null) : null
   const playerQuery = user
     ? { userId: user._id, dateKey }
     : (anonymousId ? { anonymousId, dateKey } : null)
@@ -165,6 +173,7 @@ const dailyCurrent = async (req, res) => {
     let dailyGame = await db.collection('dailyGames').findOne(playerQuery)
 
     if (!dailyGame) {
+      if (!user && !rateLimit(req, res, 'daily-create', 60, 60 * 60 * 1000)) return
       const newDoc = {
         ...(user ? { userId: user._id } : { anonymousId }),
         dateKey,

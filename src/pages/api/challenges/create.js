@@ -1,5 +1,8 @@
 import { initDB } from "@/lib/apiUtils/mongodb"
 import { withSessionRoute } from "@/lib/apiUtils/session"
+import { rateLimit } from "@/lib/apiUtils/rateLimit"
+import { isDateKey, isStr } from "@/lib/apiUtils/validate"
+import { containsBadWord } from "@/lib/usernameFilter"
 
 /**
  * POST /api/challenges/create
@@ -18,15 +21,20 @@ const createChallenge = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
+  if (!rateLimit(req, res, 'challenge', 60, 60 * 60 * 1000)) return
 
   const db = await initDB()
   const user = req.session?.user
 
-  const { dateKey, score, username, anonymousId } = req.body
+  const { dateKey, score } = req.body || {}
+  const anonymousId = isStr(req.body?.anonymousId, 100) ? req.body.anonymousId : null
 
-  if (!dateKey || score === undefined) {
+  if (!isDateKey(dateKey) || !Number.isInteger(score) || score < 0 || score > 600) {
     return res.status(400).json({ error: 'dateKey and score are required' })
   }
+
+  const username = user?.username
+    || (isStr(req.body.username, 40) && !containsBadWord(req.body.username) ? req.body.username : null)
 
   // Verify the daily challenge exists
   const daily = await db.collection('dailyChallenges').findOne({ dateKey })

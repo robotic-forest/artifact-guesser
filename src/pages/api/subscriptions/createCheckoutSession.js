@@ -1,9 +1,9 @@
-import s from 'stripe'
+import Stripe from 'stripe'
 import { verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
-const stripe = s(process.env.STRIPE_LIVE_SECRET_KEY) // STRIPE_TEST_SECRET_KEY
+const stripe = new Stripe(process.env.STRIPE_LIVE_SECRET_KEY) // STRIPE_TEST_SECRET_KEY
 
 const createStripeSession = async (req, res) => {
-  const user = verifyAuth(req); if (!user) return
+  const user = verifyAuth(req, res); if (!user) return
 
   const { priceId, plan } = req.body
 
@@ -17,8 +17,8 @@ const createStripeSession = async (req, res) => {
     ],
     metadata: { plan },
     customer_email: user.email,
-    success_url: 'http://localhost:5000/moloch',
-    cancel_url: 'http://localhost:5000/moloch',
+    success_url: `${process.env.DOMAIN}/moloch`,
+    cancel_url: `${process.env.DOMAIN}/moloch`,
   })
 
   res.send({ success: true, sessionUrl: session.url })

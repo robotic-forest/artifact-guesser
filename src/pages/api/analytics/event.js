@@ -1,5 +1,6 @@
 import { initDB } from "@/lib/apiUtils/mongodb"
 import { withSessionRoute } from "@/lib/apiUtils/session"
+import { clientIp, hit } from "@/lib/apiUtils/rateLimit"
 import { detectBot } from "@/lib/apiUtils/botDetection"
 
 /**
@@ -31,6 +32,13 @@ const recordEvent = async (req, res) => {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
+  // This collection has filled the database once already, so cap what one
+  // visitor can write and keep only short plain values.
+  if (!hit(`analytics:${clientIp(req)}`, 120, 60 * 1000)) return res.status(429).json({ error: 'Too many events' })
+  const body = Object.fromEntries(Object.entries(req.body || {})
+    .filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v))
+    .map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 500) : v]))
+
   const db = await initDB()
   const user = req.session?.user
 
@@ -52,11 +60,9 @@ const recordEvent = async (req, res) => {
     challengeId,
     creatorTag,
     dateKey,
-    // Extra metadata
-    ...extra
-  } = req.body
+  } = body
 
-  if (!type) {
+  if (!type || !/^[a-z][a-z0-9_]{1,39}$/.test(type)) {
     return res.status(400).json({ error: 'Event type is required' })
   }
 
@@ -65,7 +71,7 @@ const recordEvent = async (req, res) => {
     || req.socket?.remoteAddress
     || null
 
-  const userAgent = req.headers['user-agent'] || null
+  const userAgent = req.headers['user-agent']?.slice(0, 500) || null
   let { isBot, reason: botReason } = detectBot(userAgent)
 
   // Dedup pageviews from the same anonymous ID + path within 30s — defense

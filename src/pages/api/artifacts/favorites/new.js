@@ -1,12 +1,20 @@
 import { initDB } from "@/lib/apiUtils/mongodb"
-import { verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
+import { toId } from "@/lib/apiUtils/validate"
+import { requirePost, verifyAuth, withSessionRoute } from "@/lib/apiUtils/session"
 
 const newFavorite = async (req, res) => {
-  const user = verifyAuth(req); if (!user) return
+  const user = verifyAuth(req, res); if (!user) return
+  if (!requirePost(req, res)) return
   const db = await initDB()
-  const id = req.body.id
+  const id = req.body?.id
+  if (!toId(id)) return res.status(400).send({ success: false })
 
-  await db.collection('favorites').insertOne({ artifactId: id, userId: user._id, createdAt: new Date() })
+  // Upsert, so a double click doesn't save it twice
+  await db.collection('favorites').updateOne(
+    { artifactId: id, userId: user._id },
+    { $setOnInsert: { createdAt: new Date() } },
+    { upsert: true }
+  )
 
   res.send({ success: true })
 }
