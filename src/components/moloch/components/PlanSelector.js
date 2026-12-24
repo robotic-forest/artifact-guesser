@@ -43,7 +43,7 @@ export const PlanSelector = () => {
           </div>
           <div className='flex flex-wrap justify-center'>
             {availablePlans.map(plan => (
-              <div key={plan.priceId} className='p-3 pt-2 mr-2 mb-2 flex flex-col items-center w-[360px]' css={{
+              <div key={plan.id} className='p-3 pt-2 mr-2 mb-2 flex flex-col items-center w-[360px]' css={{
                 background: 'var(--backgroundColorBarelyLight)',
                 border: '1px outset',
                 borderColor: '#ffffff77 #00000077 #00000077 #ffffff77',
@@ -62,8 +62,8 @@ export const PlanSelector = () => {
                     {plan.prices
                       .sort((a, b) => a.amount - b.amount)
                       .map(price => (
-                        <MolochButton css={{ letterSpacing: 1.5, paddingBottom: 3, marginRight: 6 }} onClick={async () => {
-                          const { data } = await axios.post('/api/subscriptions/createCheckoutSession', { priceId: plan.priceId, plan: plan.name })
+                        <MolochButton key={price.id} css={{ letterSpacing: 1.5, paddingBottom: 3, marginRight: 6 }} onClick={async () => {
+                          const { data } = await axios.post('/api/subscriptions/createCheckoutSession', { priceId: price.id })
                           if (data.success) window.location.replace(data.sessionUrl)
                         }}>
                           ${price.amount}

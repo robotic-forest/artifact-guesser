@@ -18,7 +18,7 @@ import { gamesTheme } from "@/pages/games"
 export const AuthHeader = ({ loginCss, signupCss }) => {
   const { user, isAdmin, logout } = useUser()
   const router = useRouter() // Get router object
-  const { leaveLobby, currentLobbyId, _socket: socket } = useMultiplayer() // Get multiplayer context functions/state
+  const { leaveLobby, currentLobbyId } = useMultiplayer() // Get multiplayer context functions/state
   const [loginOpen, setLoginOpen] = useState(false)
   const [signupOpen, setSignupOpen] = useState(false)
 
@@ -84,14 +84,6 @@ export const AuthHeader = ({ loginCss, signupCss }) => {
               iconSize={10}
               onClick={() => {
                 const handleLogout = () => {
-                  // Emit the logout event to the server *before* leaving/logging out
-                  if (socket) {
-                    console.log('Emitting handle-logout to server...');
-                    socket.emit('handle-logout');
-                  } else {
-                    console.warn('Socket not available when trying to emit handle-logout.');
-                  }
-
                   const isOnLobbyPage = router.pathname.startsWith('/multiplayer/') && router.query.lobbyid;
                   const isInThisLobby = currentLobbyId === router.query.lobbyid;
 
@@ -118,7 +110,6 @@ export const AuthHeader = ({ loginCss, signupCss }) => {
                   }
                 } else {
                   // No active game, logout directly using the handleLogout logic
-                  // (which will still emit if socket is available, though less critical here)
                   handleLogout();
                 }
               }}

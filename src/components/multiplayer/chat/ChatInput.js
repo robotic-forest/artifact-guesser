@@ -1,15 +1,17 @@
 import { IconButton } from "@/components/buttons/IconButton";
 import useUser from "@/hooks/useUser";
+import { useMultiplayer } from "../context/MultiplayerContext";
 import { useForm } from "react-hook-form";
 import { BiSolidSend } from "react-icons/bi";
 
 // Receives socket instance, lobbyId, and optional readOnly prop
 export const ChatInput = ({ socket, lobbyId, readOnly }) => {
   const { user } = useUser();
+  const { isRegistered } = useMultiplayer();
   const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm();
 
   const onSubmit = data => {
-    if (!socket || !lobbyId || !data.message?.trim() || !user?.username) {
+    if (!socket || !lobbyId || !isRegistered || !data.message?.trim() || !user?.username) {
       console.error("Cannot send chat message: Missing socket, lobbyId, message, or username.");
       return;
     }
@@ -22,7 +24,7 @@ export const ChatInput = ({ socket, lobbyId, readOnly }) => {
   };
 
   // Determine base disabled state (connection/lobby)
-  const isConnectionDisabled = !socket || !lobbyId;
+  const isConnectionDisabled = !socket || !lobbyId || !isRegistered;
   // Determine effective disabled state (includes readOnly) for styling and button
   const isEffectivelyDisabled = isConnectionDisabled || readOnly;
 

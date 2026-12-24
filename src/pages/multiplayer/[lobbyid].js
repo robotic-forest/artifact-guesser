@@ -47,7 +47,7 @@ const LobbyPage = () => {
     // Join the lobby when the component mounts, lobbyid is available, socket is connected,
     // user is loaded and logged in, we are not currently leaving, the current lobby ID doesn't match the URL ID,
     // AND the join status is idle (not pending or failed).
-    if (!userLoading && user && lobbyid && typeof lobbyid === 'string' && isRegistered && !isLeaving && currentLobbyId !== lobbyid && lobbyJoinStatus === 'idle') {
+    if (!userLoading && user?.isLoggedIn && lobbyid && typeof lobbyid === 'string' && isRegistered && !isLeaving && currentLobbyId !== lobbyid && lobbyJoinStatus === 'idle') {
       console.log(`[LobbyPage] Attempting to join lobby: ${lobbyid} (Status: ${lobbyJoinStatus})`);
       joinLobby(lobbyid);
     }
@@ -103,6 +103,19 @@ const LobbyPage = () => {
         <div className="flex items-center justify-center min-h-screen"><SuperKaballah speed={500} color={'#000000'} /></div>
       </div>
     ); // Or return null;
+  }
+
+  if (!user.isLoggedIn) {
+    return (
+      <div css={createStyles(artifactsTheme)}>
+        <div css={{ position: 'absolute', top: 16, right: 16, zIndex: 10 }}>
+          <AuthHeader />
+        </div>
+        <div className="flex items-center justify-center min-h-screen font-mono p-6 text-center" css={{ background: 'var(--backgroundColor)' }}>
+          Log in or sign up to join this lobby.
+        </div>
+      </div>
+    );
   }
 
   // While reconnecting, keep showing the room we were in

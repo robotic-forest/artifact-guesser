@@ -96,6 +96,10 @@ export const MultiplayerProvider = ({ children }) => {
     const isGuest = identity === 'anonymous'
     let retryTimer = null
     let failures = 0
+    const reconnectIn = ms => {
+      clearTimeout(retryTimer)
+      retryTimer = setTimeout(() => s.disconnect().connect(), ms)
+    }
 
     const s = io(SOCKET_SERVER_URL, {
       path: '/ag/socket.io/',
@@ -116,10 +120,12 @@ export const MultiplayerProvider = ({ children }) => {
       const { user, isAdmin } = latest.current
       const id = isGuest ? getAnonymousId() : identity
       s.emit('register-client', isGuest ? { userId: id, username: id } : { userId: id, username: user?.username, isAdmin })
+      reconnectIn(15000) // unless the server answers
     })
 
     on('client-registered', () => {
       failures = 0
+      clearTimeout(retryTimer)
       setIsRegistered(true)
       setLobbyJoinStatus('idle')
       s.emit('list-lobbies')
@@ -130,9 +136,8 @@ export const MultiplayerProvider = ({ children }) => {
 
     on('register-failed', () => {
       failures += 1
-      if (failures > 4) return toast.error('Could not connect to multiplayer. Please refresh the page.')
-      clearTimeout(retryTimer)
-      retryTimer = setTimeout(() => s.disconnect().connect(), failures * 1500)
+      if (failures === 4) toast.error('Having trouble connecting to multiplayer. Still trying.')
+      reconnectIn(Math.min(30000, failures * 1500))
     })
 
     // Room and game stay on screen: a short drop is resumed when we're back
@@ -141,6 +146,7 @@ export const MultiplayerProvider = ({ children }) => {
       setIsConnected(false)
       setIsRegistered(false)
       setLobbyJoinStatus('idle')
+      if (reason !== 'io client disconnect') clearTimeout(retryTimer)
     })
 
     on('mp-maintenance', () => setMaintenanceMode(true))
@@ -184,12 +190,10 @@ export const MultiplayerProvider = ({ children }) => {
     })
 
     on('lobby-error', ({ code, message }) => {
-      const replaced = code === 'replaced' || /already connected to this lobby/.test(message || '')
       toast.error(message || 'Something went wrong with this lobby.')
       setLobbyJoinStatus('failed')
-      // Errors about settings or another room don't affect the room we're in
-      const lostRoom = replaced || ['not-found', 'in-progress', 'full'].includes(code)
-      if (lobbyIdRef.current && !lostRoom) return setLobbyJoinStatus('idle')
+      // These two leave us where we are. Any other error means we're not in the room
+      if (lobbyIdRef.current && ['settings', 'rate-limited'].includes(code)) return setLobbyJoinStatus('idle')
       exitLobby()
       if (latest.current.router.pathname === '/multiplayer/[lobbyid]') goTo('/multiplayer')
     })

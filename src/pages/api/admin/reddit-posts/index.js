@@ -1,20 +1,8 @@
-import snoowrap from 'snoowrap'
 import { initDB } from '@/lib/apiUtils/mongodb'
+import { fetchRedditPosts } from '@/lib/apiUtils/reddit'
 import { verifyAuth, withSessionRoute } from '@/lib/apiUtils/session'
 
 const REFRESH_TTL_MS = 60 * 1000
-
-let cachedReddit = null
-const getReddit = () => {
-  if (cachedReddit) return cachedReddit
-  cachedReddit = new snoowrap({
-    userAgent: process.env.REDDIT_USER_AGENT || 'ag-reddit/0.1',
-    clientId: process.env.REDDIT_CLIENT_ID,
-    clientSecret: process.env.REDDIT_CLIENT_SECRET,
-    refreshToken: process.env.REDDIT_REFRESH_TOKEN,
-  })
-  return cachedReddit
-}
 
 const handler = async (req, res) => {
   const user = verifyAuth(req, res, ['Admin'])
@@ -32,26 +20,15 @@ const handler = async (req, res) => {
 
   if (stale.length) {
     try {
-      const reddit = getReddit()
+      const fresh = await fetchRedditPosts(stale.map(p => p.redditId))
       await Promise.all(stale.map(async p => {
-        try {
-          const fresh = await reddit.getSubmission(p.redditId).fetch()
-          await db.collection('redditPosts').updateOne(
-            { redditId: p.redditId },
-            { $set: {
-              score: fresh.score,
-              numComments: fresh.num_comments,
-              upvoteRatio: fresh.upvote_ratio,
-              lastFetched: new Date(),
-            }}
-          )
-          p.score = fresh.score
-          p.numComments = fresh.num_comments
-          p.upvoteRatio = fresh.upvote_ratio
-          p.lastFetched = new Date()
-        } catch (e) {
-          console.error(`refresh ${p.redditId} failed:`, e.message)
-        }
+        const post = fresh.get(p.redditId)
+        if (!post) return console.error(`refresh ${p.redditId} failed: not found`)
+        Object.assign(p, { ...post, lastFetched: new Date() })
+        await db.collection('redditPosts').updateOne(
+          { redditId: p.redditId },
+          { $set: { ...post, lastFetched: p.lastFetched } }
+        )
       }))
     } catch (e) {
       console.error('reddit client error:', e.message)

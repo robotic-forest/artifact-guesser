@@ -1,6 +1,8 @@
 import { centroids } from "@/lib/getProximity";
 import { ComposableMap, Geographies, Geography, ZoomableGroup, Marker } from "react-simple-maps";
 
+const mapStyles = ({ default: base, hover, pressed }) => ({ ...base, '&:focus': { outline: 'none' }, '&:hover': hover, '&:active': pressed })
+
 export const Map = ({ selectedCountry, setSelectedCountry, setHover, disabled }) => { // Added disabled prop
   return (
     <ComposableMap width={800} height={480} style={{ cursor: disabled ? 'not-allowed' : 'default' }}> {/* Add cursor style to map */}
@@ -16,7 +18,7 @@ export const Map = ({ selectedCountry, setSelectedCountry, setHover, disabled })
                 // Only allow hover effect if not disabled
                 onMouseOver={() => !disabled && setHover(geo.properties.name)}
                 onMouseLeave={() => setHover(null)} // Keep leave handler to clear hover state
-                style={{
+                css={mapStyles({
                   default: {
                     outline: "none",
                     fill: selectedCountry === geo.properties.name ? '#90d6f8' : "#eee",
@@ -34,7 +36,7 @@ export const Map = ({ selectedCountry, setSelectedCountry, setHover, disabled })
                     fill: disabled ? (selectedCountry === geo.properties.name ? '#90d6f8' : "#eee") : "#90d6f8",
                     outline: "none"
                   },
-                }}
+                })}
               />
             ))
           }
@@ -78,7 +80,7 @@ export const ArtefactMap = ({ artifacts, onClick, setHover }) => {
                       count: artifactCount
                     })}
                     onMouseLeave={() => setHover(null)}
-                    style={{
+                    css={mapStyles({
                       default: {
                         outline: "none",
                         fill,
@@ -98,7 +100,7 @@ export const ArtefactMap = ({ artifacts, onClick, setHover }) => {
                         outline: "none",
                         filter: 'brightness(1.1)'
                       }
-                    }}
+                    })}
                   />
                 )
               })}
@@ -107,7 +109,7 @@ export const ArtefactMap = ({ artifacts, onClick, setHover }) => {
                 const artifactCount = artifacts?.find(a => a._id === geo.properties.name)?.count
 
                 return centroid && (
-                  <Marker coordinates={[centroid.longitude, centroid.latitude]}>
+                  <Marker key={geo.rsmKey} coordinates={[centroid.longitude, centroid.latitude]}>
                     <text css={{ fontSize: '0.4em' }}>{artifactCount}</text>
                   </Marker>
                 )

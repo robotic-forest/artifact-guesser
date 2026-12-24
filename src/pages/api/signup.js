@@ -1,6 +1,6 @@
 import { createAccount } from "@/lib/apiUtils/createAccount"
 import { initDB } from "@/lib/apiUtils/mongodb"
-import { requirePost, withSessionRoute } from "@/lib/apiUtils/session"
+import { toSessionUser, requirePost, withSessionRoute } from "@/lib/apiUtils/session"
 import jwt from 'jsonwebtoken'
 import { cleanDate, cleanRounds, cleanTimer, totalScore } from "@/lib/apiUtils/gameInput"
 import { rateLimit } from "@/lib/apiUtils/rateLimit"
@@ -51,12 +51,7 @@ const signupRoute = async (req, res) => {
     await db.collection('games').insertOne(newGame)
   }
 
-  req.session.user = {
-    _id,
-    ...newUser,
-    loggedInAt: Date.now(),
-    token: jwt.sign({ _id, role: newUser.role }, process.env.SECRET),
-  }
+  req.session.user = toSessionUser({ _id, ...newUser }, jwt.sign({ _id, role: newUser.role }, process.env.SECRET))
   
   await req.session.save()
 

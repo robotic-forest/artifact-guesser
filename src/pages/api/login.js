@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import { initDB } from "@/lib/apiUtils/mongodb"
 import { getUser } from '@/lib/utils'
 import { serverError } from '@/lib/apiUtils/misc'
-import { isBlockedStatus, requirePost, withSessionRoute } from '@/lib/apiUtils/session'
+import { toSessionUser, isBlockedStatus, requirePost, withSessionRoute } from '@/lib/apiUtils/session'
 import { clientIp, hit, rateLimit } from '@/lib/apiUtils/rateLimit'
 import { isStr } from '@/lib/apiUtils/validate'
 
@@ -69,11 +69,7 @@ async function loginRoute(req, res) {
     
     const { password, ...userData } = user
     
-    req.session.user = {
-      ...userData,
-      loggedInAt: Date.now(),
-      token: jwt.sign({ _id: userData._id, role: userData.role }, process.env.SECRET),
-    }
+    req.session.user = toSessionUser(userData, jwt.sign({ _id: userData._id, role: userData.role }, process.env.SECRET))
     
     await req.session.save()
     

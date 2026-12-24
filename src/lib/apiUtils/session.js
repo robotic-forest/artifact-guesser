@@ -36,6 +36,11 @@ const refreshUser = async session => {
   session.user = { ...user, ...fresh }
 }
 
+// What goes in the cookie. iron-session only accepts plain JSON values, and
+// accounts contain dates and ObjectIds.
+export const toSessionUser = (account, token) =>
+  JSON.parse(JSON.stringify({ ...account, password: undefined, loggedInAt: Date.now(), token }))
+
 export function withSessionRoute(handler) {
   return async function sessionRoute(req, res) {
     req.session = await getIronSession(req, res, sessionOptions)

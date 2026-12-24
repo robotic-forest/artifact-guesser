@@ -43,7 +43,7 @@ const RoundButton = ({ css, isActive, disabled, children, ...p }) => (
 
 export const Options = ({ onCreateLobby, currentLobbyId, _socket }) => {
   const { user } = useUser();
-  const { lobbies, lobbyClients } = useMultiplayer(); // Use context
+  const { lobbies, lobbyClients, isRegistered } = useMultiplayer(); // Use context
 
   const currentLobbyData = lobbies?.find(l => l._id === currentLobbyId);
   const isHost = currentLobbyId && currentLobbyData?.host?.userId === user?._id;
@@ -95,6 +95,7 @@ export const Options = ({ onCreateLobby, currentLobbyId, _socket }) => {
 
   // Emit setting changes if host
   const emitSettingChange = (settingUpdate) => {
+    if (!isRegistered) return toast.error('Reconnecting, try again in a moment.');
     if (isHost && _socket && currentLobbyId) {
       // Construct the full settings object based on current state + update
       const currentSettings = {
@@ -140,6 +141,7 @@ export const Options = ({ onCreateLobby, currentLobbyId, _socket }) => {
        toast.error("Need at least 2 players to start."); // Use toast for feedback
        return;
     }
+    if (!isRegistered) return toast.error('Reconnecting, try again in a moment.');
     if (_socket && currentLobbyId && isHost) {
       // Use the state that reflects the latest selection/sync
       const currentSettings = { mode: selectedMode, rounds: selectedRounds, timer: selectedTimer, isPublic: isPublic }; // Include timer and isPublic

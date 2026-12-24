@@ -392,7 +392,11 @@ export const MultiplayerGameUI = ({ gameState, submitGuess, proceedAfterSummary 
       // Let ImageView handle its own loading state based on props
       // setIsLoadingImage(true); // REMOVED
     }
+  }, [artifact?._id, phase, modeInfo, round]);
 
+  // Separate from the reset above: coming back mid-round corrects the time
+  // left, and must not clear a guess that hasn't been sent yet
+  useEffect(() => {
     // Reset timer for the new round, prioritizing remainingTime from gameState if available (for rejoins)
     if (phase === 'guessing') {
       // Use remainingTime from gameState if it's a valid number (>= 0), otherwise use full timer from settings

@@ -1,7 +1,10 @@
-import s from 'stripe'
-const stripe = s(process.env.STRIPE_LIVE_SECRET_KEY) // STRIPE_TEST_SECRET_KEY
+import Stripe from 'stripe'
+const stripe = new Stripe(process.env.STRIPE_LIVE_SECRET_KEY) // STRIPE_TEST_SECRET_KEY
 
 const plans = async (req, res) => {
+  // Without the webhook secret a payment can't activate a plan, so offer none
+  if (!process.env.STRIPE_WEBHOOK_SECRET) return res.send([])
+
   const products = await stripe.products.list({ active: true })
   const stripePlans = await Promise.all(products.data
     .filter(p => p.metadata.ag === 'true')
