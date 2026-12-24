@@ -10,11 +10,8 @@ import { usePreviousRoute } from '@/hooks/usePreviousRoute';
 import { trackPageview } from '@/lib/analytics';
 import { MultiplayerProvider } from '@/components/multiplayer/context/MultiplayerContext'; // Import MultiplayerProvider
 import { GlobalChatProvider } from '@/contexts/GlobalChatContext'; // Import GlobalChatProvider
-import io from "socket.io-client"
 
 const fetcher = url => axios.get(url).then(res => res.data)
-
-export const socket = io(process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:9667', { withCredentials: false })
 
 export const theme =  {
   backgroundColor: '#000000',

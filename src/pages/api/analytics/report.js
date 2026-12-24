@@ -53,26 +53,18 @@ const report = async (req, res) => {
         ]).toArray()
       ])
 
-      // Bot activity for sanity checking / comparison with GoatCounter
-      const [botViewsAgg, botVisitors] = await Promise.all([
-        db.collection('analyticsEvents').aggregate([
-          { $match: { type: 'pageview', occurredAt: { $gte: since }, isBot: true } },
-          { $group: { _id: null, total: { $sum: { $ifNull: ['$count', 1] } } } }
-        ]).toArray(),
-        db.collection('analyticsEvents').distinct('anonymousId', {
-          type: 'pageview',
-          occurredAt: { $gte: since },
-          anonymousId: { $ne: null },
-          isBot: true,
-        }),
-      ])
+      // Bot visits aren't stored, only tallied per day (see analytics/event.js)
+      const [bots] = await db.collection('botCounts').aggregate([
+        { $match: { _id: { $gte: since.toISOString().slice(0, 10) } } },
+        { $group: { _id: null, views: { $sum: '$views' }, from: { $min: '$_id' } } }
+      ]).toArray()
 
       return res.json({
         period,
         totalViews: viewsAgg[0]?.total || 0,
         uniqueVisitors: uniqueVisitors.length,
-        botViews: botViewsAgg[0]?.total || 0,
-        botVisitors: botVisitors.length,
+        botViews: bots?.views || 0,
+        botsCountedFrom: bots?.from || null,
         eventBreakdown: eventCounts.map(e => ({ type: e._id, count: e.count }))
       })
     }

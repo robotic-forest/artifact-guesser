@@ -231,22 +231,22 @@ const MultiplayerRoundSummary = ({ results /* Removed onProceed - handled by ser
 
 // Adapted Game Summary Component
 // Added gameHistory, isForfeitWin, playerStatuses props
-const MultiplayerGameSummary = ({ finalScores, settings, players, currentUserId, gameHistory, isForfeitWin, playerStatuses, onProceed }) => {
+const MultiplayerGameSummary = ({ finalScores, settings, players, currentUserId, gameHistory, isForfeitWin, winnerId, playerStatuses, onProceed }) => {
   // Sort scores descending
   const sortedScores = Object.entries(finalScores || {})
     .map(([userId, score]) => ({ userId, score })) // Keep it simple here
     .sort((a, b) => b.score - a.score);
 
   // Determine winner, draw, and title text, considering forfeits
-  const winner = sortedScores.length > 0 ? sortedScores[0] : null;
-  const isCurrentUserWinner = winner && winner.userId === currentUserId;
+  // The server decides: someone who forfeits can't win, even with the top score
+  const isCurrentUserWinner = !!winnerId && winnerId === currentUserId;
   // Check for a draw: more than one player exists, and the top two scores are equal
-  const isDraw = sortedScores.length > 1 && sortedScores[0].score === sortedScores[1].score;
+  const isDraw = !winnerId && !isForfeitWin;
 
   let titleText = "Game Over"; // Default
   if (isForfeitWin) {
     // Forfeit logic remains the same, draw doesn't apply if someone forfeited to end the game
-    titleText = isCurrentUserWinner ? "You Win! Opponent Forfeited." : "";
+    titleText = isCurrentUserWinner ? "You Win! Opponent Forfeited." : "You Forfeited";
   } else if (isDraw) {
     titleText = "It's a Draw!"; // New Draw condition
   } else {
@@ -271,7 +271,7 @@ const MultiplayerGameSummary = ({ finalScores, settings, players, currentUserId,
         {/* Use players prop to display usernames */}
          {sortedScores.map(({ userId, score }, index) => {
            // Update: Also check for !isDraw to prevent highlighting on a draw
-           const isWinner = index === 0 && sortedScores.length > 0 && !isForfeitWin && !isDraw;
+           const isWinner = !!winnerId && userId === winnerId;
            const playerStatus = playerStatuses?.[userId] || 'active'; // Get status
            const isForfeited = playerStatus === 'forfeited';
            const winnerBg = 'linear-gradient(0deg, #ffc1072e, #ffeb3b1f)'; // Subtle gold gradient for winner
@@ -337,7 +337,7 @@ export const MultiplayerGameUI = ({ gameState, submitGuess, proceedAfterSummary 
   useTheme()
   const { user } = useUser(); // Get user object
   // Get socket and revealImage state from context
-  const { _socket: socket, revealImage } = useMultiplayer()
+  const { _socket: socket, isConnected, revealImage } = useMultiplayer()
   // Destructure new state variables
   const {
     phase, round, artifact, players, guesses, settings, roundResults, finalScores, error,
@@ -484,14 +484,14 @@ export const MultiplayerGameUI = ({ gameState, submitGuess, proceedAfterSummary 
     // Emit image_loaded event to the server
     if (socket && phase === 'guessing') { // Ensure socket exists and we are in the guessing phase
       console.log('[MultiplayerGameUI] Image loaded, emitting image_loaded to server.');
-      socket.emit('image_loaded');
+      socket.emit('image_loaded', { round });
     }
-  }, [socket, phase]); // Dependencies: only recreate if socket or phase changes
+  }, [socket, phase, round]); // Dependencies: only recreate if socket or phase changes
 
   const handleImageLoadError = () => {
      console.error("Error loading artifact image in multiplayer game.");
      toast.error("Error loading image for this round.");
-     // What should happen here? Skip round? Show error? Backend doesn't handle this yet.
+     handleImageLoadedForServer(); // Don't make everyone else wait for our image
      setIsLoadingImage(false); // Stop loading indicator
   };
 
@@ -505,7 +505,7 @@ export const MultiplayerGameUI = ({ gameState, submitGuess, proceedAfterSummary 
 
   const handleManualForfeit = () => {
     if (window.confirm('Are you sure you want to forfeit the game? This cannot be undone.')) {
-      if (socket) {
+      if (socket && isConnected) {
         console.log('Emitting manual-forfeit to server...');
         socket.emit('manual-forfeit');
         // router.push('/multiplayer'); // Redirect to multiplayer index after forfeit
@@ -535,6 +535,7 @@ export const MultiplayerGameUI = ({ gameState, submitGuess, proceedAfterSummary 
         currentUserId={user?._id}
         gameHistory={gameState.gameHistory}
         isForfeitWin={isForfeitWin} // Pass the forfeit flag
+        winnerId={gameState.winnerId}
         onProceed={proceedAfterSummary}
       />;
    }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useContext, createContext, useRef } from 'react';
 import { useMultiplayer } from '@/components/multiplayer/context/MultiplayerContext';
 import useUser from '@/hooks/useUser';
+import { mergeMessages } from '@/lib/chatMessages';
 
 const GlobalChatContext = createContext(null);
 
@@ -28,10 +29,12 @@ export const GlobalChatProvider = ({ children }) => {
 
   // Handle initial history / paginated loads (array of messages)
   const handleChatHistory = useCallback((payload) => {
-    if (!payload || !payload.messages) return;
+    // Lobbies send their history through the same event
+    if (!payload?.messages || (payload.lobby && payload.lobby !== 'global')) return;
+    if (!payload.lobby && payload.messages.some(msg => msg.lobby !== 'global')) return;
     const globalMessages = payload.messages.filter(msg => msg.lobby === 'global' && isRealChat(msg));
     // console.log('[GlobalChatContext] Received chat-history:', globalMessages.length, 'messages, hasMore:', payload.hasMore);
-    setGlobalChatMessages(globalMessages);
+    setGlobalChatMessages(prev => mergeMessages(prev, globalMessages));
     setHasMoreMessages(payload.hasMore ?? false);
   }, []);
 
@@ -39,7 +42,7 @@ export const GlobalChatProvider = ({ children }) => {
   const handleChatMessage = useCallback((payload) => {
     if (typeof payload === 'object' && payload !== null && !Array.isArray(payload) && payload.lobby === 'global' && isRealChat(payload)) {
       // console.log('[GlobalChatContext] Received single global message:', payload);
-      setGlobalChatMessages(prev => [...prev, payload]);
+      setGlobalChatMessages(prev => mergeMessages(prev, [payload]));
     }
     // Ignore arrays (legacy), non-global, and system/event (no-username) messages
   }, []);
@@ -51,7 +54,7 @@ export const GlobalChatProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    if (_socket && isConnected && isRegistered) {
+    if (_socket) {
       // console.log('[GlobalChatContext] Socket connected and registered, attaching listeners.');
       _socket.on('chat-history', handleChatHistory);
       _socket.on('chat', handleChatMessage);
@@ -63,14 +66,17 @@ export const GlobalChatProvider = ({ children }) => {
         _socket.off('chat', handleChatMessage);
         _socket.off('chat-message-deleted', handleChatMessageDeleted);
       };
-    } else {
-       if (!isConnected) {
-           setGlobalChatMessages([]);
-           setIsInGlobalChat(false);
-           setHasMoreMessages(false);
-       }
     }
-  }, [_socket, isConnected, isRegistered, handleChatHistory, handleChatMessage, handleChatMessageDeleted]);
+  }, [_socket, handleChatHistory, handleChatMessage, handleChatMessageDeleted]);
+
+  // Start over after a dropped connection
+  useEffect(() => {
+    if (isConnected) return;
+    setGlobalChatMessages([]);
+    setIsInGlobalChat(false);
+    setHasMoreMessages(false);
+    setIsLoadingMore(false);
+  }, [isConnected]);
 
   const joinGlobalChat = useCallback(() => {
     if (_socket && isConnected && isRegistered && !isInGlobalChat) {
@@ -109,7 +115,7 @@ export const GlobalChatProvider = ({ children }) => {
     const oldestTimestamp = globalChatMessages[0]?.timestamp;
     _socket.emit('request-older-messages', { lobby: 'global', before: oldestTimestamp }, (response) => {
       if (response && response.messages) {
-        setGlobalChatMessages(prev => [...response.messages, ...prev]);
+        setGlobalChatMessages(prev => mergeMessages(prev, response.messages.filter(isRealChat)));
         setHasMoreMessages(response.hasMore ?? false);
       }
       setIsLoadingMore(false);

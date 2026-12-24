@@ -108,7 +108,17 @@ const recordEvent = async (req, res) => {
   // Bots are counted (above) but not stored. Crawler pageviews were over half
   // of analyticsEvents and filled the 512 MB Atlas free tier, which blocked
   // every write on the site. Dashboards that filter isBot:false are unaffected.
-  if (isBot) return res.json({ success: true, skipped: 'bot' })
+  // One small document per day keeps the tally for the dashboard.
+  if (isBot) {
+    if (type === 'pageview') {
+      await db.collection('botCounts').updateOne(
+        { _id: new Date().toISOString().slice(0, 10) },
+        { $inc: { views: 1 } },
+        { upsert: true },
+      ).catch(err => console.error('Failed to count bot view:', err.message))
+    }
+    return res.json({ success: true, skipped: 'bot' })
+  }
 
   const event = {
     type,

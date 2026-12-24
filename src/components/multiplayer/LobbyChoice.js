@@ -46,7 +46,8 @@ const LobbyTypeButton = ({ className, theme, disabled, ...p }) => {
 
 export const LobbyChoice = () => {
   const { triggerAAAAtoast, showConfetti } = useAAAAtoast(); // Initialize the hook
-  const { lobbies: l, createLobby, joinLobby, isConnected, isRegistered } = useMultiplayer()
+  const { lobbies: l, createLobby, joinLobby, isConnected, isRegistered, lobbyJoinStatus } = useMultiplayer()
+  const isEntering = lobbyJoinStatus === 'pending' // waiting for the server to let us in
   const { user } = useUser(); // Get user state
 
   const lobbies = l.filter(lobby => lobby.settings?.isPublic !== false)
@@ -109,7 +110,7 @@ export const LobbyChoice = () => {
             Create a new Lobby
           </div>
            <div className='mt-2 p-0 pb-2 pr-2 flex flex-wrap'>
-             <LobbyTypeButton theme={dashboardTheme} onClick={() => {
+             <LobbyTypeButton theme={dashboardTheme} disabled={isEntering} onClick={() => {
                  if (!user?.isLoggedIn) {
                    // Extract JSX for clarity
                    const toastText = (
@@ -167,7 +168,7 @@ export const LobbyChoice = () => {
                    handleCreateLobby(true);
                  }
                }}
-               disabled={!isConnected || !isRegistered}
+               disabled={!isConnected || !isRegistered || isEntering}
              >
                <div><b>Create Public Lobby</b></div>
                <div className="text-xs opacity-80">
@@ -206,7 +207,7 @@ export const LobbyChoice = () => {
                   const hostUsername = lobby?.host?.username || 'Unknown Host';
                   const mode = lobby?.settings?.mode || 'Unknown';
                   const rounds = lobby?.settings?.rounds || '?';
-                  const timer = lobby?.settings?.timer || '?'; // Extract timer setting
+                  const timer = lobby?.settings?.timer ? `${lobby.settings.timer}s` : 'none';
                   const playerCount = lobby?.playerCount || lobby?.clients?.length || 0;
                    const modeColor = modes[mode]?.color || '#cccccc';
                    const isInProgress = lobby?.inProgress || false;
@@ -223,7 +224,7 @@ export const LobbyChoice = () => {
                         <div className='text-xs flex items-center flex-wrap gap-x-3 gap-y-1 mb-2'>
                            <span>Players: <b>{playerCount}</b></span>
                            <span>Rounds: <b>{rounds}</b></span>
-                           <span>Timer: <b>{timer}s</b></span> {/* Add timer display */}
+                           <span>Timer: <b>{timer}</b></span>
                            <div className='flex items-center'>
                              <span className='mr-1'>Mode:</span>
                              <Tag className='' bold color={modeColor} css={{padding: '1px 4px'}}>
@@ -266,7 +267,7 @@ export const LobbyChoice = () => {
                                }}
                                size='sm'
                                css={{ padding: '4px 12px' }}
-                               disabled={!isConnected || !isRegistered || isInProgress}
+                               disabled={!isConnected || !isRegistered || isInProgress || isEntering}
                                disable={!isConnected || !isRegistered || isInProgress} // Note: 'disable' prop might be a typo, should likely be 'disabled'
                              >
                                {isInProgress ? 'In Progress' : 'Join Lobby'}

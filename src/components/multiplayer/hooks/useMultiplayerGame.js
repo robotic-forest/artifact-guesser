@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import toast from 'react-hot-toast';
 // Removed useState, useEffect, useRef
 // Removed useUser (no longer needed here)
 import { useMultiplayer } from '../context/MultiplayerContext'; // Import context hook
@@ -7,7 +8,7 @@ import { useMultiplayer } from '../context/MultiplayerContext'; // Import contex
 export const useMultiplayerGame = (socket, lobbyId) => { // socket and lobbyId are still passed from Multiplayer component
 
   // Get gameState and acknowledgeGameSummary action from context
-  const { gameState, acknowledgeGameSummary } = useMultiplayer();
+  const { gameState, acknowledgeGameSummary, isRegistered } = useMultiplayer();
 
   // REMOVED local gameState state
   // REMOVED countdownIntervalRef and clearCountdownInterval
@@ -21,6 +22,10 @@ export const useMultiplayerGame = (socket, lobbyId) => { // socket and lobbyId a
       console.error('Cannot submit guess: Socket not ready or not in guessing phase.');
       return;
     }
+    if (!isRegistered) {
+      toast.error('Reconnecting, try again in a moment.');
+      return;
+    }
     if (!guess || guess.date === undefined || !guess.country) {
        console.error('Invalid guess format:', guess);
        // TODO: Provide user feedback
@@ -28,10 +33,10 @@ export const useMultiplayerGame = (socket, lobbyId) => { // socket and lobbyId a
     }
 
     console.log(`Emitting submit-guess for lobby ${lobbyId}:`, guess);
-    socket.emit('submit-guess', { lobbyId, guess });
+    socket.emit('submit-guess', { lobbyId, guess, round: gameState.round });
     // No local state update needed here
 
-  }, [socket, lobbyId, gameState.phase]); // Depend on context's gameState phase
+  }, [socket, lobbyId, gameState.phase, gameState.round, isRegistered]); // Depend on context's gameState phase
 
   // Action to proceed after viewing summary (remains largely the same)
   // Note: This function might need adjustment if the context needs to know about acknowledgment

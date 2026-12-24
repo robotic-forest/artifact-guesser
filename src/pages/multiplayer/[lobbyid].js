@@ -30,6 +30,7 @@ const LobbyPage = () => {
     chatMessages,
     lobbyClients,
      gameState,
+     isRegistered,
      isLeaving, // Get the new leaving flag
      lobbyJoinStatus, // Get the new join status
      // Add any other necessary state/actions from context
@@ -46,14 +47,14 @@ const LobbyPage = () => {
     // Join the lobby when the component mounts, lobbyid is available, socket is connected,
     // user is loaded and logged in, we are not currently leaving, the current lobby ID doesn't match the URL ID,
     // AND the join status is idle (not pending or failed).
-    if (!userLoading && user && lobbyid && typeof lobbyid === 'string' && isConnected && !isLeaving && currentLobbyId !== lobbyid && lobbyJoinStatus === 'idle') {
+    if (!userLoading && user && lobbyid && typeof lobbyid === 'string' && isRegistered && !isLeaving && currentLobbyId !== lobbyid && lobbyJoinStatus === 'idle') {
       console.log(`[LobbyPage] Attempting to join lobby: ${lobbyid} (Status: ${lobbyJoinStatus})`);
       joinLobby(lobbyid);
     }
 
     // Cleanup for the join logic effect (no longer handles leaving)
     return () => {};
-  }, [lobbyid, isConnected, joinLobby, currentLobbyId, isLeaving, lobbyJoinStatus, user, userLoading, router]); // Removed leaveLobby from dependencies here
+  }, [lobbyid, isRegistered, joinLobby, currentLobbyId, isLeaving, lobbyJoinStatus, user, userLoading, router]); // Removed leaveLobby from dependencies here
 
   // Effect to handle leaving the lobby on route change
   useEffect(() => {
@@ -104,10 +105,14 @@ const LobbyPage = () => {
     ); // Or return null;
   }
 
+  // While reconnecting, keep showing the room we were in
+  const inThisLobby = !!lobbyid && currentLobbyId === lobbyid;
+
   // Wrap the entire return in the themed div (only render if user is logged in)
   return (
     <div css={createStyles(artifactsTheme)}>
-      {!isConnected && <div className="flex items-center justify-center min-h-screen">Connecting...</div>}
+      {!isConnected && !inThisLobby && <div className="flex items-center justify-center min-h-screen">Connecting...</div>}
+      {!isConnected && inThisLobby && <div className="fixed top-2 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white text-sm p-1 px-3 rounded">Reconnecting...</div>}
       {isConnected && (!lobbyid || typeof lobbyid !== 'string') && (
         // Wait for router query to be populated
         <div className="flex items-center justify-center min-h-screen"><SuperKaballah speed={500} color={'#000000'} /></div>
@@ -119,7 +124,7 @@ const LobbyPage = () => {
           <SuperKaballah speed={500} color={'#000000'} />
         </div>
       )}
-      {isConnected && lobbyid && typeof lobbyid === 'string' && currentLobbyId === lobbyid && (() => {
+      {inThisLobby && (() => {
         // --- Decide what to render based on gameState ---
         const shouldRenderGameUI = gameState.phase === 'guessing' || gameState.phase === 'round-summary' || gameState.phase === 'game-summary';
 
@@ -166,7 +171,6 @@ const LobbyPage = () => {
                 <Options clients={lobbyClients} currentLobbyId={currentLobbyId} _socket={_socket} />
               </div>
             </div>
-            {!isConnected && <div className="fixed bottom-2 left-2 bg-red-500 text-white p-2 rounded">Disconnected</div>}
           </div>
         );
       })()}

@@ -4,7 +4,6 @@ import { useTheme } from "@emotion/react";
 import { createStyles } from "@/components/GlobalStyles";
 import { artifactsTheme } from "../artifacts";
 import { LobbyChoice } from "@/components/multiplayer/LobbyChoice";
-import Multiplayer from "@/components/multiplayer/Multiplayer";
 import { useMultiplayer } from "@/components/multiplayer/context/MultiplayerContext"; // Import Provider and hook
 // Removed incorrect GlobalChatProvider import
 
@@ -12,15 +11,7 @@ import { useMultiplayer } from "@/components/multiplayer/context/MultiplayerCont
 const MultiplayerPageContent = () => {
   const router = useRouter(); // Get router instance
   const [isNavigating, setIsNavigating] = useState(false); // State for navigation status
-  const { currentLobbyId, isConnected, isRegistered, isLeaving, setIsLeaving, maintenanceMode } = useMultiplayer(); // Get isLeaving and setIsLeaving
-
-  // Reset the isLeaving flag when landing on this page
-  useEffect(() => {
-    if (isLeaving) {
-      console.log("[MultiplayerPageContent] Resetting isLeaving flag.");
-      setIsLeaving(false);
-    }
-  }, [isLeaving, setIsLeaving]); // Add dependencies
+  const { currentLobbyId, isConnected, isRegistered, maintenanceMode } = useMultiplayer();
 
   // Effect to track route changes
   useEffect(() => {

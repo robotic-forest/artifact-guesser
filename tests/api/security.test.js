@@ -103,6 +103,20 @@ describe('Accounts', () => {
   });
 });
 
+describe('Socket token', () => {
+  it('is one per request, only for logged-in players, and stored as a hash', async () => {
+    expect((await post('/api/socket-token', {})).status).toBe(401);
+    const p = await player();
+    const tokens = [];
+    for (let i = 0; i < 2; i++) tokens.push((await (await post('/api/socket-token', {}, p.cookie)).json()).token);
+    expect(new Set(tokens).size).toBe(2);
+    const saved = await db.collection('socketTokens').find().toArray();
+    expect(saved.map(t => t.userId)).toEqual([p.id, p.id]);
+    expect(JSON.stringify(saved)).not.toContain(tokens[0]);
+    expect(saved[0].expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+});
+
 describe('Games list', () => {
   it('players only ever see their own games', async () => {
     const [p, other, a] = [await player(), await player(), await admin()];
@@ -297,6 +311,14 @@ describe('Outside input', () => {
     await post('/api/analytics/event', { type: 'game_started', path: 'x'.repeat(5000), gameId: { a: 1 }, junk: 'y' }, null, headers);
     const [event] = await db.collection('analyticsEvents').find().toArray();
     expect([event.path.length, event.gameId, event.junk]).toEqual([300, undefined, undefined]);
+  });
+
+  it('bot visits are tallied for the dashboard but not stored', async () => {
+    const bot = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
+    for (let i = 0; i < 3; i++) await post('/api/analytics/event', { type: 'pageview', path: '/', anonymousId: `bot-${i}` }, null, bot);
+    expect(await db.collection('analyticsEvents').countDocuments()).toBe(0);
+    const { data } = await authGet(baseUrl, '/api/analytics/report?type=overview&period=30d', (await admin()).cookie);
+    expect([data.botViews, data.totalViews]).toEqual([3, 0]);
   });
 
   it('image proxy only touches museum hosts', async () => {

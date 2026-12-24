@@ -53,7 +53,7 @@ const OverviewPanel = ({ period }) => {
         <StatBox label='Unique Visitors' value={data.uniqueVisitors} />
       </div>
       <div className='text-[10px] mb-2 text-right' css={{ color: 'var(--textLowOpacity)' }}>
-        filtered {data.botViews ?? 0} bot views from {data.botVisitors ?? 0} bot visitors
+        filtered {data.botViews ?? 0} bot views{data.botsCountedFrom ? ` (counted since ${data.botsCountedFrom})` : ''}
       </div>
     </div>
   )
