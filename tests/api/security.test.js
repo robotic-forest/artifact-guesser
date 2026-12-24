@@ -103,6 +103,24 @@ describe('Accounts', () => {
   });
 });
 
+describe('Games list', () => {
+  it('players only ever see their own games', async () => {
+    const [p, other, a] = [await player(), await player(), await admin()];
+    await db.collection('games').insertMany([
+      { userId: p.id, score: 1, startedAt: new Date() }, { userId: other.id, score: 2, startedAt: new Date() },
+      { gameType: 'multiplayer', playerIds: [p.id, other.id], startedAt: new Date() },
+      { gameType: 'multiplayer', playerIds: [other.id], startedAt: new Date() },
+    ]);
+    const total = async (filter, cookie) => (await authGet(baseUrl, `/api/games?filter=${JSON.stringify(filter)}&page=1&per_page=20`, cookie)).data.total;
+    expect([await total({}, p.cookie), await total({ userId: other.id }, p.cookie), await total({ userId: p.id }, p.cookie), await total({}, a.cookie)]).toEqual([2, 0, 1, 4]);
+  });
+
+  it('public stats are served', async () => {
+    await createTestArtifacts(db, 2);
+    expect((await get('/api/artifacts/stats')).status).toBe(200);
+  });
+});
+
 describe('Artifacts', () => {
   it('only admins can edit, and only moderation fields', async () => {
     const artifact = await createTestArtifact(db);
@@ -187,8 +205,17 @@ describe('Login limits', () => {
     const headers = { 'X-Forwarded-For': '203.0.113.9' };
     let last;
     for (let i = 0; i < 31; i++) last = await post('/api/login', { identifier: 'nobody', password: 'x' }, null, headers);
-    expect(last.status).toBe(429);
-    expect((await post('/api/login', { identifier: 'nobody', password: 'x' }, null, { 'X-Forwarded-For': '203.0.113.10' })).status).toBe(200);
+    expect((await last.json()).message).toContain('Too many');
+    expect((await (await post('/api/login', { identifier: 'nobody', password: 'x' }, null, { 'X-Forwarded-For': '203.0.113.10' })).json()).message).not.toContain('Too many');
+  });
+
+  it('a stranger guessing passwords cannot lock the owner out', async () => {
+    const p = await player();
+    const { username } = await account(p.oid);
+    const guess = ip => post('/api/login', { identifier: username, password: 'wrong' }, null, { 'X-Forwarded-For': ip });
+    for (let i = 0; i < 10; i++) await guess('2001:db8:1:2::' + i);
+    expect((await (await guess('2001:db8:1:2:ffff::1')).json()).message).toContain('Too many'); // same /64
+    expect((await loginUser(baseUrl, username, 'TestPass123!')).body.success).toBe(true);
   });
 });
 
@@ -269,7 +296,7 @@ describe('Outside input', () => {
     expect((await post('/api/analytics/event', { type: { $ne: 1 } }, null, headers)).status).toBe(400);
     await post('/api/analytics/event', { type: 'game_started', path: 'x'.repeat(5000), gameId: { a: 1 }, junk: 'y' }, null, headers);
     const [event] = await db.collection('analyticsEvents').find().toArray();
-    expect([event.path.length, event.gameId, event.junk]).toEqual([500, undefined, undefined]);
+    expect([event.path.length, event.gameId, event.junk]).toEqual([300, undefined, undefined]);
   });
 
   it('image proxy only touches museum hosts', async () => {

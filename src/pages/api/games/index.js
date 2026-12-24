@@ -59,11 +59,14 @@ const games = async (req, res) => {
   const user = verifyAuth(req, res); if (!user) return;
   const db = await initDB();
 
-  const { criteria, page, perPage, sort } = parseSafeQuery(req.query);
+  const { criteria: requested, page, perPage, sort } = parseSafeQuery(req.query);
+  // Players list their own games; only admins see everyone's
+  const own = String(user._id);
+  const criteria = user.role === 'Admin' ? requested : { $and: [requested, { $or: [{ userId: own }, { playerIds: own }] }] };
 
   const dbGames = await db
     .collection("games")
-    .find(criteria)
+    .find(criteria, { maxTimeMS: 20000 })
     .collation({ locale: "en" }) // sort case insensitive
     .sort(sort || { startedAt: -1 }) // Default sort if none provided
     .skip((page - 1) * perPage) // pagination
@@ -136,7 +139,7 @@ const games = async (req, res) => {
 
   res.send({
     data: cleanMDB(processedGames),
-    total: await db.collection("games").countDocuments(criteria),
+    total: await db.collection("games").countDocuments(criteria, { maxTimeMS: 20000 }),
   });
 };
 

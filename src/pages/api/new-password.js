@@ -7,7 +7,7 @@ import { isStr, toId } from '@/lib/apiUtils/validate'
 
 export default async function setNewPasswordRoute(req, res) {
   if (!requirePost(req, res)) return
-  if (!rateLimit(req, res, 'new-password', 20, 60 * 60 * 1000)) return
+  if (!rateLimit(req, res, 'new-password', 20, 60 * 60 * 1000, { form: true })) return
 
   const { id, token, newPassword } = req.body || {}
   const userId = toId(id)

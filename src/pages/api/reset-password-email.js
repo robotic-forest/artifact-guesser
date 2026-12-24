@@ -10,7 +10,7 @@ let indexed
 
 export default async function resetPasswordEmailRoute(req, res) {
   if (!requirePost(req, res)) return
-  if (!rateLimit(req, res, 'reset', 10, HOUR)) return
+  if (!rateLimit(req, res, 'reset', 10, HOUR, { form: true })) return
 
   const email = req.body?.email
   if (!isStr(email)) return res.status(400).send({ success: false, message: 'Please enter your email.' })

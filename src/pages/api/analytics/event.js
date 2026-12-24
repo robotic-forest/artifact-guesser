@@ -34,10 +34,11 @@ const recordEvent = async (req, res) => {
 
   // This collection has filled the database once already, so cap what one
   // visitor can write and keep only short plain values.
-  if (!hit(`analytics:${clientIp(req)}`, 120, 60 * 1000)) return res.status(429).json({ error: 'Too many events' })
+  const ip = clientIp(req)
+  if (!hit(`analytics:${ip}`, 60, 60 * 1000) || !hit(`analytics-day:${ip}`, 3000, 24 * 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many events' })
   const body = Object.fromEntries(Object.entries(req.body || {})
     .filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v))
-    .map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 500) : v]))
+    .map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 300) : v]))
 
   const db = await initDB()
   const user = req.session?.user
@@ -65,11 +66,6 @@ const recordEvent = async (req, res) => {
   if (!type || !/^[a-z][a-z0-9_]{1,39}$/.test(type)) {
     return res.status(400).json({ error: 'Event type is required' })
   }
-
-  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim()
-    || req.headers['x-real-ip']
-    || req.socket?.remoteAddress
-    || null
 
   const userAgent = req.headers['user-agent']?.slice(0, 500) || null
   let { isBot, reason: botReason } = detectBot(userAgent)
@@ -123,7 +119,7 @@ const recordEvent = async (req, res) => {
     anonymousId: anonymousId || null,
     sessionId: sessionId || null,
     userId: user?._id || null,
-    ip,
+    ip: String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || null,
     userAgent,
     isBot,
     botReason: botReason || null,

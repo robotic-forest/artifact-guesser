@@ -1,6 +1,19 @@
 import { initDB } from "@/lib/apiUtils/mongodb"
 
+// Seven whole-collection queries behind a public page: run them at most every
+// ten minutes, and only once however many visitors ask at the same moment.
+const CACHE_MS = 10 * 60 * 1000
+let cached = { at: 0, promise: null }
+
 const artifactStats = async (req, res) => {
+  if (!cached.promise || Date.now() - cached.at > CACHE_MS) {
+    cached = { at: Date.now(), promise: computeStats() }
+    cached.promise.catch(() => { cached = { at: 0, promise: null } })
+  }
+  res.send(await cached.promise)
+}
+
+const computeStats = async () => {
   const db = await initDB()
 
   const [
@@ -12,7 +25,7 @@ const artifactStats = async (req, res) => {
     difficultyByCountry,
     difficultyByEra,
   ] = await Promise.all([
-    db.collection('artifacts').count(),
+    db.collection('artifacts').estimatedDocumentCount(),
 
     db.collection('artifacts').aggregate([
       { $group: { _id: '$location.country', count: { $sum: 1 } } },
@@ -84,7 +97,7 @@ const artifactStats = async (req, res) => {
   const scarceCountries = byCountry.filter(c => c._id && c.count < SCARCE_THRESHOLD)
   const scarceCenturies = byEra.filter(e => e.count < SCARCE_THRESHOLD)
 
-  res.send({
+  return {
     data: {
       total,
       byCountry,
@@ -110,7 +123,7 @@ const artifactStats = async (req, res) => {
         scarceCenturies,
       },
     }
-  })
+  }
 }
 
 export default artifactStats

@@ -173,7 +173,7 @@ const dailyCurrent = async (req, res) => {
     let dailyGame = await db.collection('dailyGames').findOne(playerQuery)
 
     if (!dailyGame) {
-      if (!user && !rateLimit(req, res, 'daily-create', 60, 60 * 60 * 1000)) return
+      if (!user && !rateLimit(req, res, 'daily-create', 600, 60 * 60 * 1000)) return
       const newDoc = {
         ...(user ? { userId: user._id } : { anonymousId }),
         dateKey,

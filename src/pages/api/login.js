@@ -4,12 +4,12 @@ import { initDB } from "@/lib/apiUtils/mongodb"
 import { getUser } from '@/lib/utils'
 import { serverError } from '@/lib/apiUtils/misc'
 import { isBlockedStatus, requirePost, withSessionRoute } from '@/lib/apiUtils/session'
-import { hit, rateLimit } from '@/lib/apiUtils/rateLimit'
+import { clientIp, hit, rateLimit } from '@/lib/apiUtils/rateLimit'
 import { isStr } from '@/lib/apiUtils/validate'
 
 async function loginRoute(req, res) {
   if (!requirePost(req, res)) return
-  if (!rateLimit(req, res, 'login', 30, 15 * 60 * 1000)) return
+  if (!rateLimit(req, res, 'login', 30, 15 * 60 * 1000, { form: true })) return
   if (!isStr(req.body?.identifier) || typeof req.body?.password !== 'string' && req.session.user?.role !== 'Admin') {
     return res.status(400).send({ success: false, message: 'Please enter your email/username and password.' })
   }
@@ -42,9 +42,11 @@ async function loginRoute(req, res) {
         return
       }
 
-      // Per-account cap, so guessing from many IPs is slow too
-      if (!hit(`login-account:${user._id}`, 50, 15 * 60 * 1000)) {
-        return res.status(429).send({ success: false, message: 'Too many attempts. Give it a few minutes and try again.' })
+      // Ten tries per account from one address. The cap across all addresses is
+      // much higher, so a stranger can't easily lock someone out.
+      const window = 15 * 60 * 1000
+      if (!hit(`login:${user._id}:${clientIp(req)}`, 10, window) || !hit(`login:${user._id}`, 300, window)) {
+        return res.send({ success: false, message: 'Too many attempts. Give it a few minutes and try again.' })
       }
 
       // If user exists, then check password

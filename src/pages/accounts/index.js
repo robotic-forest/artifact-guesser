@@ -103,7 +103,7 @@ const accountColumns = ({ mutate }) => [
 
 export const loginAsUser = async ({ account, router }) => {
   try {
-    const { data: res } = await axios.post('/api/login', { email: account.email, password: '' })
+    const { data: res } = await axios.post('/api/login', { identifier: account.username || account.email, password: '' })
     if (res?.success) {
       toast.success(`Sucessfully logged in as ${account.email}`)
       if (!['Admin'].includes(account.role)) {
